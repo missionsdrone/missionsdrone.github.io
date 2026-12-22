@@ -44,10 +44,10 @@ const Mission = (() => {
     UI.view().innerHTML = `<div class="head"><div><h1>Missions</h1><p class="sub">Préparez chaque vol : informations, zone, contraintes et démarches.</p></div>
       <button class="btn primary" onclick="location.hash='#/mission/new'">+ Nouvelle mission</button></div>
       <div class="card table-wrap"><table><thead><tr><th>Mission</th><th>Date</th><th>Lieu</th><th>Catégorie</th><th>Contraintes</th><th>Statut</th><th></th></tr></thead><tbody>
-      ${ms.length ? ms.map(m => `<tr><td><a href="#/mission/${m.id}"><b>${esc(m.name || 'Sans nom')}</b></a><div class="legend">${esc(m.client || '')}</div></td>
+      ${ms.length ? ms.map(m => `<tr><td><a href="#/mission/${esc(m.id)}"><b>${esc(m.name || 'Sans nom')}</b></a><div class="legend">${esc(m.client || '')}</div></td>
         <td>${UI.fmtDate(m.date)} ${esc(m.startTime || '')}</td><td>${esc(m.analysis && m.analysis.commune ? m.analysis.commune.nom : '—')}</td>
         <td>${esc(m.category || '—')}</td><td>${lvl(m)}</td><td><span class="badge info">${esc(m.status || 'Brouillon')}</span></td>
-        <td class="row" style="justify-content:flex-end"><button class="btn sm" data-dup="${m.id}">Dupliquer</button><button class="btn sm danger" data-del="${m.id}">Suppr.</button></td></tr>`).join('')
+        <td class="row" style="justify-content:flex-end"><button class="btn sm" data-dup="${esc(m.id)}">Dupliquer</button><button class="btn sm danger" data-del="${esc(m.id)}">Suppr.</button></td></tr>`).join('')
         : '<tr><td colspan="7" class="empty">Aucune mission. Créez-en une pour lancer la préparation de vol.</td></tr>'}
       </tbody></table></div>`;
     UI.view().onclick = (e) => {
@@ -316,7 +316,7 @@ const Mission = (() => {
     });
     const ICON = { aerodrome: '✈', heliport: 'H', prison: '⛓', military: '★', stadium: '🏟', hospital: '✚', police: '👮' };
     sensitive.filter(o => ICON[o.kind] && o.lat && (o.kind === 'aerodrome' || o.d < 2)).forEach(o => L.marker([o.lat, o.lon], { icon: L.divIcon({ className: '', html: `<div style="background:#fff;border:2px solid ${o.military || o.kind === 'military' ? '#b91c1c' : '#0f1b2d'};border-radius:50%;width:24px;height:24px;display:grid;place-items:center;font-size:12px">${ICON[o.kind]}</div>`, iconSize: [24, 24] }) })
-      .bindPopup(`<b>${esc(o.name || o.kind)}</b>${o.icao ? ' (' + o.icao + ')' : ''}<br>${o.d === 0 ? 'Dans la zone' : (o.d || 0).toFixed(2) + ' km'}`).addTo(overlay));
+      .bindPopup(`<b>${esc(o.name || o.kind)}</b>${o.icao ? ' (' + esc(o.icao) + ')' : ''}<br>${o.d === 0 ? 'Dans la zone' : (o.d || 0).toFixed(2) + ' km'}`).addTo(overlay));
     renderAnalysis(m);
   }
 
@@ -374,10 +374,10 @@ const Mission = (() => {
       const dir = (d) => ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(d / 45) % 8];
       wbox.innerHTML = `<div class="weather">
         <div>Vent<b>${Math.round(H.wind_speed_10m[h])} km/h</b>${dir(H.wind_direction_10m[h])}</div><div>Rafales<b>${Math.round(H.wind_gusts_10m[h])} km/h</b></div>
-        <div>Température<b>${Math.round(H.temperature_2m[h])} °C</b></div><div>Pluie<b>${H.precipitation_probability[h] ?? '—'} %</b></div>
-        <div>Nuages<b>${H.cloud_cover[h]} %</b></div><div>Visibilité<b>${H.visibility[h] != null ? (H.visibility[h] / 1000).toFixed(1) + ' km' : '—'}</b></div>
-        <div>Lever<b>${W.daily.sunrise[0].slice(11)}</b></div><div>Coucher<b>${W.daily.sunset[0].slice(11)}</b></div></div>
-        <p class="legend">Prévision Open-Meteo pour ${m.startTime} le ${UI.fmtDate(m.date)}.</p>`;
+        <div>Température<b>${Math.round(H.temperature_2m[h])} °C</b></div><div>Pluie<b>${esc(H.precipitation_probability[h] ?? '—')} %</b></div>
+        <div>Nuages<b>${esc(H.cloud_cover[h])} %</b></div><div>Visibilité<b>${H.visibility[h] != null ? (H.visibility[h] / 1000).toFixed(1) + ' km' : '—'}</b></div>
+        <div>Lever<b>${esc(W.daily.sunrise[0].slice(11))}</b></div><div>Coucher<b>${esc(W.daily.sunset[0].slice(11))}</b></div></div>
+        <p class="legend">Prévision Open-Meteo pour ${esc(m.startTime)} le ${UI.fmtDate(m.date)}.</p>`;
     } else if (m.date) wbox.innerHTML = '<p class="legend">Prévision indisponible (date au-delà de 16 jours ou heure non renseignée).</p>';
   }
 
@@ -401,7 +401,7 @@ const Mission = (() => {
       <div class="card"><h2>Contacts de la zone</h2><div class="table-wrap"><table><tbody>
       ${(m.analysis.contacts || []).map((c, i) => `<tr><td><b>${esc(c.name)}</b><div class="legend">${esc(c.type)} ${esc(c.area || '')}${c.notes ? ' – ' + esc(c.notes) : ''}</div></td>
         <td>${c.phone ? `<a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>` : ''}</td><td>${c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : ''}</td>
-        <td>${c.website ? `<a href="${esc(c.website)}" target="_blank" rel="noopener">site</a>` : ''}</td><td><button class="btn sm" data-save="${i}">+ Annuaire</button></td></tr>`).join('') || '<tr><td class="empty">Aucun contact trouvé.</td></tr>'}
+        <td>${Guard.url(c.website) ? `<a href="${esc(c.website)}" target="_blank" rel="noopener">site</a>` : ''}</td><td><button class="btn sm" data-save="${i}">+ Annuaire</button></td></tr>`).join('') || '<tr><td class="empty">Aucun contact trouvé.</td></tr>'}
       </tbody></table></div><p class="legend">Les adresses e-mail « drones » des préfectures et les coordonnées des organismes de contrôle (fiches VAC) ne sont pas publiées en données ouvertes : ajoutez-les une fois dans vos Contacts, elles seront ensuite proposées automatiquement.</p></div>`;
     pane.onclick = (e) => {
       const d = e.target.dataset;

@@ -92,8 +92,8 @@ const Logbook = (() => {
       </div>
       <div class="tabs" id="lt"><button data-t="vols" class="active">Vols</button><button data-t="pil">Par télépilote</button><button data-t="dro">Par drone</button></div>
       <section data-p="vols"><div class="card">
-        <div class="row" style="margin-bottom:10px"><select id="fp" style="width:auto"><option value="">Tous les télépilotes</option>${P.map(p => `<option value="${p.id}">${esc(Fleet.pilotName(p))}</option>`).join('')}</select>
-        <select id="fd" style="width:auto"><option value="">Tous les drones</option>${D.map(d => `<option value="${d.id}">${esc(Fleet.droneName(d))}</option>`).join('')}</select>
+        <div class="row" style="margin-bottom:10px"><select id="fp" style="width:auto"><option value="">Tous les télépilotes</option>${P.map(p => `<option value="${esc(p.id)}">${esc(Fleet.pilotName(p))}</option>`).join('')}</select>
+        <select id="fd" style="width:auto"><option value="">Tous les drones</option>${D.map(d => `<option value="${esc(d.id)}">${esc(Fleet.droneName(d))}</option>`).join('')}</select>
         <input type="date" id="f1" style="width:auto" title="Du"><input type="date" id="f2" style="width:auto" title="Au"></div>
         <div class="table-wrap"><table><thead><tr><th>Date</th><th>Télépilote</th><th>Drone</th><th>Mission / lieu</th><th>Cat.</th><th>Vols</th><th>Durée</th><th>Événement</th><th></th></tr></thead><tbody id="lrows"></tbody></table></div></div></section>
       <section data-p="pil" hidden><div class="card table-wrap"><table><thead><tr><th>Télépilote</th><th>Vols</th><th>Temps total</th><th>90 derniers jours</th><th>Dernier vol</th><th>Répartition par catégorie</th></tr></thead><tbody>
@@ -111,9 +111,9 @@ const Logbook = (() => {
       const L = filtered();
       UI.$('#lrows').innerHTML = L.length ? L.map(f => { const m = Store.get('missions', f.missionId); return `<tr><td>${UI.fmtDate(f.date)}<div class="legend">${esc(f.takeoff || '')}${f.landing ? '–' + esc(f.landing) : ''}</div></td>
         <td>${esc(Fleet.pilotName(Store.get('pilots', f.pilotId)))}</td><td>${esc(Fleet.droneName(Store.get('drones', f.droneId)))}</td>
-        <td>${m ? `<a href="#/mission/${m.id}">${esc(m.name || 'Mission')}</a><br>` : ''}<span class="legend">${esc(f.place || '')}</span></td><td>${esc(f.category || '—')}</td><td>${Number(f.sorties) || 1}</td><td>${hm(minutesOf(f))}</td>
+        <td>${m ? `<a href="#/mission/${esc(m.id)}">${esc(m.name || 'Mission')}</a><br>` : ''}<span class="legend">${esc(f.place || '')}</span></td><td>${esc(f.category || '—')}</td><td>${Number(f.sorties) || 1}</td><td>${hm(minutesOf(f))}</td>
         <td>${f.incident && f.incident !== 'Aucun' ? `<span class="badge ${/grave|Accident/.test(f.incident) ? 'bad' : 'warn'}">${esc(f.incident)}</span>` : '—'}</td>
-        <td class="row" style="justify-content:flex-end"><button class="btn sm" data-e="${f.id}">Modifier</button><button class="btn sm danger" data-d="${f.id}">Suppr.</button></td></tr>`; }).join('')
+        <td class="row" style="justify-content:flex-end"><button class="btn sm" data-e="${esc(f.id)}">Modifier</button><button class="btn sm danger" data-d="${esc(f.id)}">Suppr.</button></td></tr>`; }).join('')
         : '<tr><td colspan="9" class="empty">Aucun vol enregistré.</td></tr>';
     };
     draw(); ['#fp', '#fd', '#f1', '#f2'].forEach(s => UI.$(s).onchange = draw);

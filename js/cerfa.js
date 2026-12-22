@@ -243,16 +243,14 @@ const Cerfa = (() => {
   /* Compression des PDF lourds (scans) : pages re-rendues en JPEG à ~150 dpi, qualité « document » */
   let pdfjsP = null;
   const loadPdfJs = () => pdfjsP || (pdfjsP = new Promise((res, rej) => {
-    if (window.pdfjsLib) return res(window.pdfjsLib);
-    const s = document.createElement('script'); s.src = 'lib/pdfjs/pdf.min.js';
-    s.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'lib/pdfjs/pdf.worker.min.js'; res(window.pdfjsLib); };
-    s.onerror = rej; document.head.appendChild(s);
+    const at = (f) => new URL('lib/pdfjs/' + f, document.baseURI).href;
+    import(at('pdf.min.mjs')).then(lib => { lib.GlobalWorkerOptions.workerSrc = at('pdf.worker.min.mjs'); res(lib); }, rej);
   }));
   async function shrinkPdf(blob, name) {
     if (blob.size < 500 * 1024) return { blob, name };
     try {
       const pdfjs = await loadPdfJs();
-      const src = await pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
+      const src = await pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false }).promise;
       const out = await PDFLib.PDFDocument.create();
       for (let i = 1; i <= src.numPages; i++) {
         const page = await src.getPage(i); const vp1 = page.getViewport({ scale: 1 });
@@ -349,7 +347,7 @@ const Cerfa = (() => {
       <div class="fields" style="display:grid;gap:10px"><label>Destinataire${pref.email ? ` <span class="legend">(adresse « drones » – source : ${esc(pref.emailSource || 'préfecture')} – vérifiez avant envoi)</span>` : ''}<input id="dxTo" value="${esc(pref.email || '')}" placeholder="Adresse « drones » de la préfecture"></label>
       <label>Objet<input id="dxSubj"></label><label>Message<textarea id="dxBody" style="min-height:220px"></textarea></label></div>
       ${pref.email && pref.altEmail ? `<p class="legend">Autre adresse connue pour ce département : <a href="#" data-alt="${esc(pref.altEmail)}">${esc(pref.altEmail)}</a> (cliquer pour l'utiliser). N'envoyez le dossier qu'à une seule adresse.</p>` : ''}
-      ${pref.email ? '' : `<div class="alert">⚠️ L'adresse « drones » de cette préfecture n'est pas encore connue. <a href="${esc(pref.website || '#')}" target="_blank" rel="noopener">Ouvrir le site de la préfecture (recherche « drone »)</a>, copiez l'adresse indiquée dans la rubrique Drones / Activités aériennes et collez-la ci-dessus : elle sera mémorisée pour vos prochaines missions dans ce département.${pref.genericEmail ? ` <br>Adresse générale (accueil, à éviter) : ${esc(pref.genericEmail)}` : ''}</div>`}
+      ${pref.email ? '' : `<div class="alert">⚠️ L'adresse « drones » de cette préfecture n'est pas encore connue. <a href="${esc(Guard.url(pref.website) || '#')}" target="_blank" rel="noopener">Ouvrir le site de la préfecture (recherche « drone »)</a>, copiez l'adresse indiquée dans la rubrique Drones / Activités aériennes et collez-la ci-dessus : elle sera mémorisée pour vos prochaines missions dans ce département.${pref.genericEmail ? ` <br>Adresse générale (accueil, à éviter) : ${esc(pref.genericEmail)}` : ''}</div>`}
       <div class="row" style="margin-top:12px"><button class="btn" id="dxPdf">👁 Aperçu du Cerfa</button><button class="btn" id="dxPlan">🗺 Plan de zone</button></div>
       <h3>5. Envoyer à la préfecture</h3>
       <p class="legend" id="dxState"></p>
@@ -410,7 +408,7 @@ ${[op.phone, op.mobile, op.email].filter(Boolean).join(' – ')}`;
       const sel = (pc) => {
         const cands = docs.filter(dc => dc.fileId && dc.category === pc.cat);
         const cur = m.pieces[pc.key];
-        return `<select data-piece="${pc.key}" style="max-width:280px"><option value="">— choisir dans la Documentation —</option>${cands.map(dc => `<option value="${dc.id}" ${cur === dc.id ? 'selected' : ''}>${esc(dc.title)}${dc.expiry && UI.daysUntil(dc.expiry) < 0 ? ' (expiré)' : ''}</option>`).join('')}</select>`;
+        return `<select data-piece="${pc.key}" style="max-width:280px"><option value="">— choisir dans la Documentation —</option>${cands.map(dc => `<option value="${esc(dc.id)}" ${cur === dc.id ? 'selected' : ''}>${esc(dc.title)}${dc.expiry && UI.daysUntil(dc.expiry) < 0 ? ' (expiré)' : ''}</option>`).join('')}</select>`;
       };
       // Choix automatique : document de la bonne catégorie, lié à la bonne personne / au bon drone, et dont le titre correspond (A2, STS…)
       const auto = (pc) => {

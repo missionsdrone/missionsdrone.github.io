@@ -42,7 +42,7 @@ const App = (() => {
       </div>
       <div class="grid g2">
         <div class="card"><div class="head"><h2>Prochaines missions</h2><a class="btn sm primary" href="#/mission/new">+ Mission</a></div>
-          ${upcoming.length ? `<table><tbody>${upcoming.map(m => `<tr><td style="width:24px">${verdictOf(m)}</td><td><a href="#/mission/${m.id}"><b>${esc(m.name || 'Sans nom')}</b></a><div class="legend">${esc(m.analysis && m.analysis.commune ? m.analysis.commune.nom : '')}</div></td><td>${UI.fmtDate(m.date)}</td><td><span class="badge info">${esc(m.status)}</span></td></tr>`).join('')}</tbody></table>` : '<p class="legend">Aucune mission à venir.</p>'}</div>
+          ${upcoming.length ? `<table><tbody>${upcoming.map(m => `<tr><td style="width:24px">${verdictOf(m)}</td><td><a href="#/mission/${esc(m.id)}"><b>${esc(m.name || 'Sans nom')}</b></a><div class="legend">${esc(m.analysis && m.analysis.commune ? m.analysis.commune.nom : '')}</div></td><td>${UI.fmtDate(m.date)}</td><td><span class="badge info">${esc(m.status)}</span></td></tr>`).join('')}</tbody></table>` : '<p class="legend">Aucune mission à venir.</p>'}</div>
         <div class="card"><h2>Échéances (≤ 60 jours)</h2>
           ${alerts.length || maint.length ? `<table><tbody>${maint.map(([d, s]) => `<tr><td>Maintenance – ${esc(Fleet.droneName(d))}</td><td><span class="badge ${s.due ? 'bad' : 'warn'}">${Logbook.hm(s.sinceMaint)} / ${s.every} h</span></td></tr>`).join('')}${alerts.map(a => `<tr><td>${esc(a.label)}</td><td>${UI.expiryBadge(a.d)}</td></tr>`).join('')}</tbody></table>` : '<p class="legend">Aucune échéance proche. 👍</p>'}</div>
       </div>

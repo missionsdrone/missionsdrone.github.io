@@ -149,7 +149,7 @@ const Fleet = (() => {
     const draw = (q = '') => {
       const list = items.filter(it => JSON.stringify(it).toLowerCase().includes(q.toLowerCase()));
       UI.$('#rows').innerHTML = list.length ? list.map(it => `<tr>${columns.map(c => `<td>${c.r(it)}</td>`).join('')}
-        <td class="row" style="justify-content:flex-end"><button class="btn sm" data-edit="${it.id}">Modifier</button><button class="btn sm danger" data-del="${it.id}">Suppr.</button></td></tr>`).join('')
+        <td class="row" style="justify-content:flex-end"><button class="btn sm" data-edit="${esc(it.id)}">Modifier</button><button class="btn sm danger" data-del="${esc(it.id)}">Suppr.</button></td></tr>`).join('')
         : `<tr><td colspan="${columns.length + 1}" class="empty">${emptyText}</td></tr>`;
     };
     draw();
@@ -164,6 +164,7 @@ const Fleet = (() => {
           e.preventDefault();
           let o = Object.assign({}, obj, UI.readForm(e.target, fields));
           if (beforeSave) o = await beforeSave(o, e.target);
+          if (!o) return; // fichier refusé
           Store.upsert(col, o); afterSave && afterSave(o);
           UI.closeModal(); UI.toast('Enregistré'); App.route();
         };
@@ -171,7 +172,8 @@ const Fleet = (() => {
     };
     UI.$('#addBtn').onclick = () => open();
     UI.$('#rows').onclick = async (e) => {
-      const ed = e.target.dataset.edit, del = e.target.dataset.del;
+      const ed = e.target.dataset.edit, del = e.target.dataset.del, file = e.target.dataset.file;
+      if (file) return openFile(file);
       if (ed) open(Store.get(col, ed));
       if (del && confirm('Supprimer cet élément ?')) {
         const it = Store.get(col, del); if (it && it.fileId) await Store.delFile(it.fileId);
@@ -206,7 +208,7 @@ const Fleet = (() => {
       emptyText: 'Aucun drone enregistré.',
       columns: [
         { l: 'Drone', r: d => `<b>${esc(droneName(d))}</b><div class="legend">${esc([d.maker, d.model].filter(Boolean).join(' '))}</div>` },
-        { l: 'Masse', r: d => d.mtom ? `${d.mtom} g` : '—' },
+        { l: 'Masse', r: d => d.mtom ? `${esc(d.mtom)} g` : '—' },
         { l: 'Enregistrement', r: d => `<span class="mono">${esc(d.registration || '—')}</span>` },
         { l: 'Heures de vol', r: d => { const s = Logbook.droneStats(d); return `${Logbook.hm(s.totalMin)}${s.due ? ' <span class="badge bad">maintenance due</span>' : s.soon ? ' <span class="badge warn">maintenance bientôt</span>' : ''}`; } },
         { l: 'Assurance', r: d => insuranceBadge(d) },
@@ -222,17 +224,21 @@ const Fleet = (() => {
     crudPage({
       col: 'docs', title: 'Documentation', sub: 'MANEX, déclarations, assurances, certificats… Les fichiers restent dans votre navigateur.', fields: DOC_FIELDS, addLabel: 'Document',
       emptyText: 'Aucun document.',
-      extraFormHtml: (o) => `<label class="full" style="margin-top:12px">Fichier (PDF, image…) ${o.fileName ? `— actuel : ${esc(o.fileName)}` : ''}<input type="file" name="file"></label>`,
+      extraFormHtml: (o) => `<label class="full" style="margin-top:12px">Fichier (PDF, JPG, PNG ou WebP) ${o.fileName ? `— actuel : ${esc(o.fileName)}` : ''}<input type="file" name="file" accept="${Guard.ACCEPT}"></label>`,
       beforeSave: async (o, form) => {
         const f = form.elements.file.files[0];
-        if (f) { o.fileId = o.fileId || Store.uid(); o.fileName = f.name; o.fileType = f.type; await Store.putFile(o.fileId, f); }
+        if (f) {
+          const type = await Guard.fileType(f);
+          if (!type) { UI.toast('Fichier refusé : PDF, JPG, PNG ou WebP uniquement'); return null; }
+          o.fileId = o.fileId || Store.uid(); o.fileName = f.name; o.fileType = type; await Store.putFile(o.fileId, new Blob([f], { type }));
+        }
         return o;
       },
       columns: [
         { l: 'Document', r: d => `<b>${esc(d.title)}</b><div class="legend">${esc(d.category)}</div>` },
         { l: 'Associé à', r: d => esc(labelOf(d.linkedTo || '')) },
         { l: 'Expiration', r: d => d.expiry ? UI.expiryBadge(d.expiry) : '—' },
-        { l: 'Fichier', r: d => [d.fileId ? `<button class="btn sm" onclick="Fleet.openFile('${d.fileId}')">📄 ${esc(d.fileName)}</button>` : '', d.url ? `<a class="btn sm" href="${esc(d.url)}" target="_blank" rel="noopener">🔗 Lien</a>` : ''].join(' ') || '—' }
+        { l: 'Fichier', r: d => [d.fileId ? `<button class="btn sm" data-file="${esc(d.fileId)}">📄 ${esc(d.fileName)}</button>` : '', Guard.url(d.url) ? `<a class="btn sm" href="${esc(d.url)}" target="_blank" rel="noopener">🔗 Lien</a>` : ''].join(' ') || '—' }
       ]
     });
     // Liens réglementaires utiles
@@ -242,7 +248,11 @@ const Fleet = (() => {
 
   async function openFile(id) {
     const b = await Store.getFile(id); if (!b) return UI.toast('Fichier introuvable');
-    window.open(URL.createObjectURL(b), '_blank');
+    // Seuls les PDF et images s'ouvrent dans le navigateur ; tout autre fichier est seulement téléchargé
+    const type = await Guard.fileType(b);
+    if (type) return window.open(URL.createObjectURL(new Blob([b], { type })), '_blank');
+    const doc = Store.all('docs').find(d => d.fileId === id);
+    UI.download((doc && doc.fileName) || 'document', b, 'application/octet-stream');
   }
 
   function contacts() {
@@ -254,7 +264,7 @@ const Fleet = (() => {
         { l: 'Type', r: c => `<span class="badge info">${esc(c.type)}</span>` },
         { l: 'E-mail', r: c => c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : '—' },
         { l: 'Téléphone', r: c => c.phone ? `<a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>` : '—' },
-        { l: 'Web', r: c => c.website ? `<a href="${esc(c.website)}" target="_blank" rel="noopener">site</a>` : '—' }
+        { l: 'Web', r: c => Guard.url(c.website) ? `<a href="${esc(c.website)}" target="_blank" rel="noopener">site</a>` : '—' }
       ]
     });
     UI.view().insertAdjacentHTML('beforeend', `<div class="card"><h2>Contacts nationaux de référence</h2><div class="table-wrap"><table><tbody>
@@ -314,7 +324,7 @@ const Fleet = (() => {
     UI.bindConditional(opf, OPERATOR_FIELDS); checkFormats(opf);
     const P = Store.all('pilots').filter(p => !p.demo);
     if (P.length) {
-      UI.$('.fields', opf).insertAdjacentHTML('beforebegin', `<div class="prefill">👤 Le dirigeant est aussi télépilote ? <select id="pPick" style="width:auto">${P.map(p => `<option value="${p.id}">${esc(pilotName(p))}</option>`).join('')}</select><button type="button" class="btn sm" id="fromPilot">Reprendre ses informations</button></div>`);
+      UI.$('.fields', opf).insertAdjacentHTML('beforebegin', `<div class="prefill">👤 Le dirigeant est aussi télépilote ? <select id="pPick" style="width:auto">${P.map(p => `<option value="${esc(p.id)}">${esc(pilotName(p))}</option>`).join('')}</select><button type="button" class="btn sm" id="fromPilot">Reprendre ses informations</button></div>`);
       UI.$('#fromPilot').onclick = () => { fill(opf, operatorFromPilot(Store.get('pilots', UI.$('#pPick').value))); UI.toast('Informations reprises dans « Dirigeant »'); };
     }
     // Valeurs reprises automatiquement si vides : adresse, e-mail, portable du dirigeant ; signature
@@ -325,7 +335,7 @@ const Fleet = (() => {
     UI.$('#imp').onchange = async (e) => {
       const f = e.target.files[0]; if (!f) return;
       if (!confirm('Remplacer toutes les données actuelles par celles du fichier ?')) return;
-      try { await Store.importFull(await f.text()); UI.toast('Restauration réussie'); App.route(); } catch (err) { UI.toast('Fichier invalide'); }
+      try { await Store.importFull(await f.text()); UI.toast('Restauration réussie'); App.route(); } catch (err) { console.warn('Import refusé', err); UI.toast('Sauvegarde refusée : fichier invalide. Vos données sont inchangées.'); }
     };
   }
 
